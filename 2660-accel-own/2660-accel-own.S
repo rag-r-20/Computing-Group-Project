@@ -39,11 +39,11 @@ Main:
 
   @ setup timer variables 
 
-  LDR     R4, time_start
+  LDR     R4, =time_start
   LDR     R5, =15000
   STR     R5, [R4]
   
-  LDR     R4, time_left
+  LDR     R4, =time_left
   STR     R5, [R4]
 
   @ copied from 2510-blinky.S
@@ -232,8 +232,8 @@ switchOnTilt:
 reinitialiseTimer: 
   PUSH  {R4-R7, LR}
 
-  LDR   R4, time_start
-  LDR   R5, time_left
+  LDR   R4, =time_start
+  LDR   R5, =time_left
 
   LDR   R6, [R4]
 
@@ -260,7 +260,7 @@ SysTick_Handler:
   SUB   R5, R5, #1                  @   countdown = countdown - 1;
   STR   R5, [R4]                    @
 
-  B     .timeCheck                  @ }
+  B     .LtimeCheck                  @ }
 
 .LelseFire:
   BL    switchOnTilt                @   calls every 100ms

@@ -25,7 +25,7 @@
   .global targetLed
 
   .equ BLINK_PERIOD, 100
-  .equ DEADZONE, 100
+  .equ DEADZONE, 1000
 
   @ from discovery\accelerometer_dependencies\Drivers\BSP\stm32f3_discovery_accelerometer.c
   .extern BSP_ACCELERO_Init
@@ -189,36 +189,53 @@ switchOnTilt:
 
 .LnorthEast:
   LDR   R2, =(1 << LD5_PIN)
-  B     .LapplyLed
+  BL    Apply_LED
+  B     .LnoChange
 
 .LsouthEast:
   LDR   R2, =(1 << LD9_PIN)
-  B     .LapplyLed
+  BL     Apply_LED
+  B     .LnoChange
+
 
 .LnorthWest:
   LDR   R2, =(1 << LD4_PIN)
-  B     .LapplyLed
+  BL    Apply_LED
+  B     .LnoChange
 
 .LsouthWest:
   LDR   R2, =(1 << LD8_PIN)
-  B     .LapplyLed
+  BL    Apply_LED
+  B     .LnoChange
 
 .Lnorth:
   LDR   R2, =(1 << LD3_PIN)
-  B     .LapplyLed
+  BL    Apply_LED
+  B     .LnoChange
 
 .Lsouth:
   LDR   R2, =(1 << LD10_PIN)
-  B     .LapplyLed
+  BL    Apply_LED
+  B     .LnoChange
 
 .Least:
   LDR   R2, =(1 << LD7_PIN)
-  B     .LapplyLed
+  BL    Apply_LED
+  B     .LnoChange
 
 .Lwest:
   LDR   R2, =(1 << LD6_PIN)
+  BL    Apply_LED
 
-.LapplyLed:
+
+.LnoChange:                        @  }
+  POP   {R4-R8, PC}
+
+
+  .type Apply_LED, %function
+Apply_LED:
+  PUSH  {R4 - R6, LR}
+
   LDR   R4, =GPIOE_ODR
   LDR   R5, [R4]
   LDR   R6, =0x0000FF00
@@ -226,8 +243,7 @@ switchOnTilt:
   ORR   R5, R5, R2
   STR   R5, [R4]
 
-.LnoChange:                        @  }
-  POP   {R4-R8, PC}
+  POP   {R4 - R6, PC}
 
   .type reinitialiseTimer, %function
 reinitialiseTimer: 
@@ -264,7 +280,7 @@ SysTick_Handler:
   B     .LtimeCheck                  @ }
 
 .LelseFire:
-  BL    switchOnTilt                @   calls every 100ms
+  BL    switchOnTilt               @   calls every 100ms
 
   LDR     R4, =blink_countdown      @   countdown = BLINK_PERIOD;
   LDR     R5, =BLINK_PERIOD         @
@@ -287,6 +303,29 @@ SysTick_Handler:
 
   @ Return from interrupt handler
   POP  {R4-R8, PC}
+
+
+  @ Flash all leds to represent the score
+  .type endGame, %function
+endGame:                            @ endGame () {
+  PUSH    {R4- R6, LR}              @   // Save all register and LR values in system stack
+
+  LDR     R4, =score                @   scoreAddressRegister = scoreAddress
+  LDR     R5, [R4]                  @   score = word[scoreAddressRegister]
+  MOV     R6, #0                    @   count = 0
+
+.LwhileCountNotScore:               @   while (count != score)
+  CMP     R5, R6                    @   {
+  BEQ     .LlightsFlashed           @
+  LDR     R2, =0x0000FF00           @     bitmask = 0x000000FF00
+  BL      .Apply_LED                @     Apply_LED()
+  
+
+  B       .LwhileCountNotScore      @
+.LlightsFlashed:                    @ 
+
+  POP     {R4 - R6, PC}             @   // Restore all register and LR values from system stack 
+
 
 .type randomLightPicker, %function
 randomLightPicker:

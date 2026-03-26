@@ -14,7 +14,10 @@
   .global Main
   .global SysTick_Handler
   .global score
+  .global time_start
+  .global time_left
 
+  .global reinitialiseTimer
   .global switchOnTilt
   .global accel_x_offset
   .global accel_y_offset
@@ -32,6 +35,15 @@
   .type Main, %function
 Main:
   PUSH  {R4-R6,LR}
+
+  @ setup timer variables 
+
+  LDR     R4, time_start
+  LDR     R5, =15000
+  STR     R5, [R4]
+  
+  LDR     R4, time_left
+  STR     R5, [R4]
 
   @ copied from 2510-blinky.S
   @ Enable GPIO port E by enabling its clock
@@ -215,6 +227,22 @@ switchOnTilt:
 .LnoChange:                        @  }
   POP   {R4-R8, PC}
 
+  .type reinitialiseTimer, %function
+reinitialiseTimer: 
+  PUSH  {R4-R7, LR}
+
+  LDR   R4, time_start
+  LDR   R5, time_left
+
+  LDR   R6, [R4]
+
+  LSR   R7, R6, #3
+  SUB   R6, R6, R7
+
+  STR   R6, [R4]
+  STR   R6, [R5]
+
+  POP  {R4-R7, PC}
 
   @ timer taken from 2590-game.S
   .type  SysTick_Handler, %function
@@ -231,15 +259,24 @@ SysTick_Handler:
   SUB   R5, R5, #1                  @   countdown = countdown - 1;
   STR   R5, [R4]                    @
 
-  B     .LendIfDelay                @ }
+  B     .timeCheck                  @ }
 
 .LelseFire:
-  BL    switchOnTilt               @   calls every 100ms
+  BL    switchOnTilt                @   calls every 100ms
 
   LDR     R4, =blink_countdown      @   countdown = BLINK_PERIOD;
   LDR     R5, =BLINK_PERIOD         @
-  STR     R5, [R4]                  @ }
+  STR     R5, [R4]                  @  
 
+
+.LtimeCheck:
+  LDR     R4, =time_left
+  LDR     R5, [R4]
+  CMP     R5, #0
+  BEQ     endGame
+
+  SUB     R5, R5, #1
+  STR     R5, [R4]
 
 .LendIfDelay:                      
   LDR     R4, =SCB_ICSR             @ Clear (acknowledge) the interrupt
@@ -259,5 +296,9 @@ accel_y_offset:
 blink_countdown:
   .space  4
 score:
+  .space 4
+time_left:
+  .space 4
+time_start:
   .space 4
   .end

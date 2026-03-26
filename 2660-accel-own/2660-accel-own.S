@@ -1,10 +1,10 @@
-@ Subroutines:
-@ - endGame
-@ - randomLightPicker (And record it in memory)
-@ - reinitialiseTimer (for each different round)
-@ - buttonInt (use example from discovery and edit it to check all conditions for game
-@             and increase score and decrease timer reset value if all conditions are met)
-@ - nextLevel (called from buttonInt when the user passes the level)
+; Subroutines:
+; - endGame
+; - randomLightPicker (And record it in memory)
+; - reinitialiseTimer (for each different round)
+; - buttonInt (use example from discovery and edit it to check all conditions for game
+;             and increase score and decrease timer reset value if all conditions are met)
+; - nextLevel (called from buttonInt when the user passes the level)
 
   .syntax unified
   .cpu cortex-m4
@@ -17,12 +17,13 @@
   .global time_start
   .global time_left
 
+  .global randomLightPicker
   .global reinitialiseTimer
   .global switchOnTilt
   .global accel_x_offset
   .global accel_y_offset
+  .global BLINK_PERIOD, 100
 
-  .equ BLINK_PERIOD, 100
   .equ DEADZONE, 100
 
   @ from discovery\accelerometer_dependencies\Drivers\BSP\stm32f3_discovery_accelerometer.c
@@ -113,7 +114,7 @@ Main:
   LDR     R5, =0x7                    @     set CLKSOURCE (bit 2) to system clock (1)
   STR     R5, [R4]                    @     set TICKINT (bit 1) to 1 to enable interrupts
                                       @     set ENABLE (bit 0) to 1
-
+  BL .LrandomLightPicker
 
   @ wait for interrupt
 Idle_Loop:
@@ -285,6 +286,17 @@ SysTick_Handler:
 
   @ Return from interrupt handler
   POP  {R4-R8, PC}
+
+.type randomLightPicker, %function
+randomLightPicker:
+  PUSH  {R4, LR}
+
+  LDR   R4, =
+
+  
+
+  POP   {R4, PC}
+
 
   .section .data
 accel_xyz_buffer:

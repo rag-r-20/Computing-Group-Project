@@ -1,10 +1,10 @@
-; Subroutines:
-; - endGame
-; - randomLightPicker (And record it in memory)
-; - reinitialiseTimer (for each different round)
-; - buttonInt (use example from discovery and edit it to check all conditions for game
-;             and increase score and decrease timer reset value if all conditions are met)
-; - nextLevel (called from buttonInt when the user passes the level)
+@ Subroutines:
+@ - endGame
+@ - randomLightPicker (And record it in memory)
+@ - reinitialiseTimer (for each different round)
+@ - buttonInt (use example from discovery and edit it to check all conditions for game
+@             and increase score and decrease timer reset value if all conditions are met)
+@ - nextLevel (called from buttonInt when the user passes the level)
 
   .syntax unified
   .cpu cortex-m4

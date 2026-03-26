@@ -22,8 +22,9 @@
   .global switchOnTilt
   .global accel_x_offset
   .global accel_y_offset
-  .global BLINK_PERIOD, 100
+  .global targetLed
 
+  .equ BLINK_PERIOD, 100
   .equ DEADZONE, 100
 
   @ from discovery\accelerometer_dependencies\Drivers\BSP\stm32f3_discovery_accelerometer.c
@@ -39,11 +40,11 @@ Main:
 
   @ setup timer variables 
 
-  LDR     R4, time_start
+  LDR     R4, =time_start
   LDR     R5, =15000
   STR     R5, [R4]
   
-  LDR     R4, time_left
+  LDR     R4, =time_left
   STR     R5, [R4]
 
   @ copied from 2510-blinky.S
@@ -114,7 +115,7 @@ Main:
   LDR     R5, =0x7                    @     set CLKSOURCE (bit 2) to system clock (1)
   STR     R5, [R4]                    @     set TICKINT (bit 1) to 1 to enable interrupts
                                       @     set ENABLE (bit 0) to 1
-  BL .LrandomLightPicker
+  BL      randomLightPicker
 
   @ wait for interrupt
 Idle_Loop:
@@ -128,7 +129,7 @@ switchOnTilt:
   BL    BSP_ACCELERO_GetXYZ          @  update x, y, z values
 
   LDR   R4, =accel_xyz_buffer        @  read x, y values
-  LDRSH R0, [R4, #0]
+  LDRSH R0, [R4]
   LDRSH R1, [R4, #2]
   
   LDR   R5, =accel_x_offset
@@ -232,8 +233,8 @@ switchOnTilt:
 reinitialiseTimer: 
   PUSH  {R4-R7, LR}
 
-  LDR   R4, time_start
-  LDR   R5, time_left
+  LDR   R4, =time_start
+  LDR   R5, =time_left
 
   LDR   R6, [R4]
 
@@ -274,7 +275,7 @@ SysTick_Handler:
   LDR     R4, =time_left
   LDR     R5, [R4]
   CMP     R5, #0
-  BEQ     endGame
+  BEQ     end
 
   SUB     R5, R5, #1
   STR     R5, [R4]
@@ -289,16 +290,30 @@ SysTick_Handler:
 
 .type randomLightPicker, %function
 randomLightPicker:
-  PUSH  {R4, LR}
+  PUSH  {R4, R5, LR}
+  MOV   R5, #10
+  LDR   R0, =accel_xyz_buffer
+  BL    BSP_ACCELERO_GetXYZ          @  update x, y, z values
 
-  LDR   R4, =
-
-  
-
-  POP   {R4, PC}
+  LDR   R4, =accel_xyz_buffer        @  read x, y values
+  LDRSH R0, [R4]                     @  R0 = randomValue;
+.LreducingWhile:
+  CMP   R0, #7                       @  while(randomValue > 7)
+  BLE   .LsingleRandomDigit          @  {
+  MOV   R0, R0, LSR #3               @    random value = randomValue / 8;
+  B     .LreducingWhile              @  }
+.LsingleRandomDigit:
+  ADD   R0, R0, #7                   @    add offset for bits;
+  MOV   R2, #1                       @    pin = 1 << randomNumber
+  LSL   R2, R2, R0
+  LDR   R4, =targetLed               
+  STR   R2, [R4]
+  POP   {R4, R5, PC}
 
 
   .section .data
+targetLed:
+  .space 4
 accel_xyz_buffer:
   .space 8
 accel_x_offset:

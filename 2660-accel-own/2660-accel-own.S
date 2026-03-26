@@ -11,7 +11,7 @@
   .global accel_y_offset
 
   .equ BLINK_PERIOD, 100
-  .equ DEADZONE, 300
+  .equ DEADZONE, 100
 
   @ from discovery\accelerometer_dependencies\Drivers\BSP\stm32f3_discovery_accelerometer.c
   .extern BSP_ACCELERO_Init

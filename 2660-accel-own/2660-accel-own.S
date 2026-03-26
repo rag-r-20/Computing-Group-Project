@@ -229,9 +229,10 @@ SysTick_Handler:
 
   LDR     R4, =blink_countdown      @   countdown = BLINK_PERIOD;
   LDR     R5, =BLINK_PERIOD         @
-  STR     R5, [R4]                  @
-.LendIfDelay:                       @ }
+  STR     R5, [R4]                  @ }
 
+
+.LendIfDelay:                      
   LDR     R4, =SCB_ICSR             @ Clear (acknowledge) the interrupt
   LDR     R5, =SCB_ICSR_PENDSTCLR   @
   STR     R5, [R4]                  @

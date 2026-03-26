@@ -1,0 +1,251 @@
+  .syntax unified
+  .cpu cortex-m4
+  .fpu softvfp
+  .thumb
+
+  .global Main
+  .global SysTick_Handler
+
+  .global switchOnTilt
+  .global accel_x_offset
+  .global accel_y_offset
+
+  .equ BLINK_PERIOD, 100
+  .equ DEADZONE, 300
+
+  @ from discovery\accelerometer_dependencies\Drivers\BSP\stm32f3_discovery_accelerometer.c
+  .extern BSP_ACCELERO_Init
+  .extern BSP_ACCELERO_GetXYZ
+
+  #include "definitions.S"
+
+  .section .text
+  .type Main, %function
+Main:
+  PUSH  {R4-R6,LR}
+
+  @ copied from 2510-blinky.S
+  @ Enable GPIO port E by enabling its clock
+  LDR     R4, =RCC_AHBENR
+  LDR     R5, [R4]
+  ORR     R5, R5, #(0b1 << (RCC_AHBENR_GPIOEEN_BIT))
+  STR     R5, [R4]
+
+  @ set all leds for output, clear bits 8-15 and sets to 01
+  LDR   R4, =GPIOE_MODER
+  LDR   R5, [R4]
+  LDR   R6, =0x0000FFFF         
+  AND   R5, R5, R6
+  LDR   R6, =0x55550000
+  ORR   R5, R5, R6
+  STR   R5, [R4]
+
+  @ turn off all leds
+  LDR   R4, =GPIOE_ODR
+  LDR   R5, [R4]
+  LDR   R6, =0x0000FF00
+  BIC   R5, R5, R6
+  STR   R5, [R4]
+
+  @ call driver to initialise accelerometer
+  BL    BSP_ACCELERO_Init
+
+  @ record initial values to use as true level
+  LDR   R0, =accel_xyz_buffer
+  BL    BSP_ACCELERO_GetXYZ
+
+  LDR   R4, =accel_xyz_buffer
+  LDRSH R5, [R4, #0]
+  LDRSH R6, [R4, #2]
+
+  LDR   R4, =accel_x_offset
+  STR   R5, [R4]
+  LDR   R4, =accel_y_offset
+  STR   R6, [R4]
+
+  @ Initialise the first countdown
+
+  LDR     R4, =blink_countdown
+  LDR     R5, =BLINK_PERIOD
+  STR     R5, [R4]  
+
+  @ Timer taken from 2590-game.S
+  @ Configure SysTick Timer to generate an interrupt every 1ms
+
+  LDR     R4, =SCB_ICSR               @ Clear any pre-existing interrupts
+  LDR     R5, =SCB_ICSR_PENDSTCLR     @
+  STR     R5, [R4]                    @
+
+  LDR     R4, =SYSTICK_CSR            @ Stop SysTick timer
+  LDR     R5, =0                      @   by writing 0 to CSR
+  STR     R5, [R4]                    @   CSR is the Control and Status Register
+  
+  LDR     R4, =SYSTICK_LOAD           @ Set SysTick LOAD for 1ms delay
+  LDR     R5, =7999                   @ Assuming 8MHz clock
+  STR     R5, [R4]                    @ 
+
+  LDR     R4, =SYSTICK_VAL            @   Reset SysTick internal counter to 0
+  LDR     R5, =0x1                    @     by writing any value
+  STR     R5, [R4]
+
+  LDR     R4, =SYSTICK_CSR            @   Start SysTick timer by setting CSR to 0x7
+  LDR     R5, =0x7                    @     set CLKSOURCE (bit 2) to system clock (1)
+  STR     R5, [R4]                    @     set TICKINT (bit 1) to 1 to enable interrupts
+                                      @     set ENABLE (bit 0) to 1
+
+
+  @ wait for interrupt
+Idle_Loop:
+  B     Idle_Loop
+
+  .type switchOnTilt, %function
+switchOnTilt:
+  PUSH  {R4-R8, LR}
+
+  LDR   R0, =accel_xyz_buffer
+  BL    BSP_ACCELERO_GetXYZ          @  update x, y, z values
+
+  LDR   R4, =accel_xyz_buffer        @  read x, y values
+  LDRSH R0, [R4, #0]
+  LDRSH R1, [R4, #2]
+  
+  LDR   R5, =accel_x_offset
+  LDR   R6, =accel_y_offset
+  LDR   R5, [R5]
+  LDR   R6, [R6]
+
+
+  SUB   R0, R0, R5                  @ trueX = readX - xOffset;
+  SUB   R1, R1, R6                  @ trueY = readY - yOffset;
+
+  MOV   R7, R0                      @ |x| = x;
+  MOV   R8, R1                      @ |y| = y;
+
+  CMP   R0, #0                      @ if(x < 0)
+  BGE   .LpositiveX                 @ {
+  RSB   R7, R7, #0                  @   |x| = -x;
+.LpositiveX:                        @ }
+
+  CMP   R1, #0                      @ if(y < 0)
+  BGE   .LpositiveY                 @ {
+  RSB   R8, R8, #0                  @   |y| = -y;
+.LpositiveY:                        @ }
+
+  CMP   R7, #DEADZONE               @ if(|x| < DEADZONE && |y| < DEADZONE)
+  BGE   .LxOutsideDeadzone          @ {
+  CMP   R8, #DEADZONE               @
+  BGE   .LyOutsideDeadzone          @   do nothing  
+  B     .LnoChange                  @ } else {
+ .LxOutsideDeadzone: 
+ .LyOutsideDeadzone: 
+  CMP   R7, R8, LSL #1              @       if(|x| < |y| * 2)
+  BGT   .LeastOrWest                @       {
+  CMP   R8, R7, LSL #1              @         if(|y| < |x| * 2) 
+  BGT   .LnorthOrSouth              @         {
+
+  CMP   R0, #0                      @           if(x >= 0)
+  BLT   .LleftSide                  @           {
+  CMP   R1, #0                      @             if(y >= 0){
+  BLT   .LnorthEast                 @               break;
+  B     .LsouthEast                 @             }
+
+.LleftSide:                         @           } else {
+  CMP   R1, #0                      @               if(y >= 0){
+  BLT   .LnorthWest                 @                 break;
+  B     .LsouthWest                 @               }
+
+.LnorthOrSouth:                     @           } else {
+  CMP   R1, #0                      @               if(y > 0) {
+  BLE   .Lnorth                     @                 break;
+  B     .Lsouth                     @               }
+
+.LeastOrWest:                       @       } else {
+  CMP   R0, #0                      @           if(x > 0) {
+  BLE   .Lwest                      @             break;
+  B     .Least                      @           }
+
+.LnorthEast:
+  LDR   R2, =(1 << LD5_PIN)
+  B     .LapplyLed
+
+.LsouthEast:
+  LDR   R2, =(1 << LD9_PIN)
+  B     .LapplyLed
+
+.LnorthWest:
+  LDR   R2, =(1 << LD4_PIN)
+  B     .LapplyLed
+
+.LsouthWest:
+  LDR   R2, =(1 << LD8_PIN)
+  B     .LapplyLed
+
+.Lnorth:
+  LDR   R2, =(1 << LD3_PIN)
+  B     .LapplyLed
+
+.Lsouth:
+  LDR   R2, =(1 << LD10_PIN)
+  B     .LapplyLed
+
+.Least:
+  LDR   R2, =(1 << LD7_PIN)
+  B     .LapplyLed
+
+.Lwest:
+  LDR   R2, =(1 << LD6_PIN)
+
+.LapplyLed:
+  LDR   R4, =GPIOE_ODR
+  LDR   R5, [R4]
+  LDR   R6, =0x0000FF00
+  BIC   R5, R5, R6
+  ORR   R5, R5, R2
+  STR   R5, [R4]
+
+.LnoChange:                        @  }
+  POP   {R4-R8, PC}
+
+
+  @ timer taken from 2590-game.S
+  .type  SysTick_Handler, %function
+SysTick_Handler:
+
+  @ Keep stack 8-byte aligned before BL and preserve callee-saved regs.
+  PUSH  {R4-R8, LR}
+
+  LDR   R4, =blink_countdown        @ if (countdown != 0) {
+  LDR   R5, [R4]                    @
+  CMP   R5, #0                      @
+  BEQ   .LelseFire                  @
+
+  SUB   R5, R5, #1                  @   countdown = countdown - 1;
+  STR   R5, [R4]                    @
+
+  B     .LendIfDelay                @ }
+
+.LelseFire:
+  BL    switchOnTilt               @   calls every 100ms
+
+  LDR     R4, =blink_countdown      @   countdown = BLINK_PERIOD;
+  LDR     R5, =BLINK_PERIOD         @
+  STR     R5, [R4]                  @
+.LendIfDelay:                       @ }
+
+  LDR     R4, =SCB_ICSR             @ Clear (acknowledge) the interrupt
+  LDR     R5, =SCB_ICSR_PENDSTCLR   @
+  STR     R5, [R4]                  @
+
+  @ Return from interrupt handler
+  POP  {R4-R8, PC}
+
+  .section .data
+accel_xyz_buffer:
+  .space 8
+accel_x_offset:
+  .space 4
+accel_y_offset:
+  .space 4
+blink_countdown:
+  .space  4
+  .end

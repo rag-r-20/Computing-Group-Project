@@ -370,9 +370,10 @@ nextLevel:
   PUSH    {R4, LR}
 
   BL      randomLightPicker      @ choose new target Led;
-  LDR     R4, =score             @ score = 0;
-  MOV     R5, #0
-  STR     R5, [R4]
+  LDR     R4, =score             @ score += 1;
+  LDR     R5, [R4]
+  ADD     R5, R5, #1
+  STR     R5, [R4]               
   BL      reinitialiseTimer      @ restart timer;
 
   POP     {R4, PC}
@@ -381,6 +382,11 @@ nextLevel:
   .type endGame, %function
 endGame:                            @ endGame () {
   PUSH    {R4 - R6, LR}             @   // Save all register and LR values in system stack
+
+  MOV     R5, #0
+  LDR     R4, =targetLed            @   targetLed = none;
+  STR     R5, [R4]
+
 
   LDR     R4, =score                @   scoreAddressRegister = scoreAddress
   LDR     R5, [R4]                  @   score = word[scoreAddressRegister]
@@ -391,11 +397,11 @@ endGame:                            @ endGame () {
   BEQ     .LlightsFlashed           @
   LDR     R2, =0x0000FF00           @     bitmask = 0x000000FF00
   BL      Apply_LED                 @     Apply_LED(bitmask)
-  LDR     R0, FLASH_PERIOD          @     // Wait for 500 ms
+  LDR     R0, =FLASH_PERIOD         @     // Wait for 500 ms
   BL      delay_ms                  @     delay_ms(FLASH_PERIOD)  
   LDR     R2, =0x0                  @     bitmask = 0x0
   BL      Apply_LED                 @     Apply_LED(bitmask)
-  LDR     R0, FLASH_PERIOD          @     // Wait for 500 ms
+  LDR     R0, =FLASH_PERIOD         @     // Wait for 500 ms
   BL      delay_ms                  @     delay_ms(FLASH_PERIOD) 
   ADD     R6, R6, #1                @     count = count + 1
   B       .LwhileCountNotScore      @   }

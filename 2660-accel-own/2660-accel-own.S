@@ -25,6 +25,7 @@
   .global accel_y_offset
   .global targetLed
 
+  .equ FLASH_PERIOD, 500
   .equ BLINK_PERIOD, 100
   .equ DEADZONE, 1000
 
@@ -309,7 +310,7 @@ SysTick_Handler:
   @ Flash all leds to represent the score
   .type endGame, %function
 endGame:                            @ endGame () {
-  PUSH    {R4- R6, LR}              @   // Save all register and LR values in system stack
+  PUSH    {R4 - R6, LR}             @   // Save all register and LR values in system stack
 
   LDR     R4, =score                @   scoreAddressRegister = scoreAddress
   LDR     R5, [R4]                  @   score = word[scoreAddressRegister]
@@ -319,7 +320,13 @@ endGame:                            @ endGame () {
   CMP     R5, R6                    @   {
   BEQ     .LlightsFlashed           @
   LDR     R2, =0x0000FF00           @     bitmask = 0x000000FF00
-  BL      .Apply_LED                @     Apply_LED()
+  BL      Apply_LED                 @     Apply_LED(bitmask)
+  LDR     R0, FLASH_PERIOD          @     // Wait for 500 ms
+  BL      delay_ms                  @     delay_ms(FLASH_PERIOD)  
+  LDR     R2, =0x0                  @     bitmask = 0x0
+  BL      Apply_LED                 @     Apply_LED(bitmask)
+  LDR     R0, FLASH_PERIOD          @     // Wait for 500 ms
+  BL      delay_ms                  @     delay_ms(FLASH_PERIOD) 
   ADD     R6, R6, #1                @     count = count + 1
   B       .LwhileCountNotScore      @   }
 .LlightsFlashed:                    @ 
@@ -348,6 +355,49 @@ randomLightPicker:
   LDR     R4, =targetLed               
   STR     R2, [R4]
   POP     {R4, R5, PC}
+
+
+.type delay_ms, %function
+delay_ms:
+  PUSH    {R4 - R5, LR}
+
+  LDR     R4, =SYSTICK_CSR          @ Stop SysTick timer
+  LDR     R5, =0                    @   by writing 0 to CSR
+  STR     R5, [R4]                  @   CSR is the Control and Status Register
+  
+  LDR     R4, =SYSTICK_LOAD         @ Set SysTick LOAD for 1ms delay
+  LDR     R5, =7999                 @ Assuming a 8MHz clock
+  STR     R5, [R4]                  @ 
+  
+  LDR     R4, =SYSTICK_VAL          @ Reset SysTick internal counter to 0
+  LDR     R5, =0x1                  @   by writing any value
+  STR     R5, [R4]  
+
+  LDR     R4, =SYSTICK_CSR          @ Start SysTick timer by setting CSR to 0x5
+  LDR     R5, =0x5                  @   set CLKSOURCE (bit 2) to system clock (1)
+  STR     R5, [R4]                  @   set ENABLE (bit 0) to 1
+
+.LwhDelay:                          @ while (delay != 0) {
+  CMP     R0, #0  
+  BEQ     .LendwhDelay  
+  
+.Lwait:
+  LDR     R5, [R4]                  @   Repeatedly load the CSR and check bit 16
+  AND     R5, #0x10000              @   Loop until bit 16 is 1, indicating that
+  CMP     R5, #0                    @     the SysTick internal counter has counted
+  BEQ     .Lwait                    @     from 0x3E7F down to 0 and 1ms has elapsed 
+
+  SUB     R0, R0, #1                @   delay = delay - 1
+  B       .LwhDelay                 @ }
+
+.LendwhDelay:
+
+  LDR     R4, =SYSTICK_CSR          @ Stop SysTick timer
+  LDR     R5, =0                    @   by writing 0 to CSR
+  STR     R5, [R4]                  @   CSR is the Control and Status Register
+  
+  POP     {R4 - R5, PC}
+
 
 
   .section .data

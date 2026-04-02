@@ -72,12 +72,12 @@ Main:
   LDR     R0, =accel_xyz_buffer
   BL      BSP_ACCELERO_GetXYZ
   LDR     R4, =accel_xyz_buffer
-  LDRSH   R5, [R4]                   @ xValue = accel_xyz[0];
-  LDRSH   R6, [R4, #2]               @ yValue = accel_xyz[1];
+  LDRSH   R5, [R4]                  @ xValue = accel_xyz[0];
+  LDRSH   R6, [R4, #2]              @ yValue = accel_xyz[1];
 
-  LDR     R4, =accel_x_offset        @ xOffset = xValue;
+  LDR     R4, =accel_x_offset       @ xOffset = xValue;
   STR     R5, [R4]
-  LDR     R4, =accel_y_offset        @ yOffset = yValue;
+  LDR     R4, =accel_y_offset       @ yOffset = yValue;
   STR     R6, [R4]
 
 
@@ -284,15 +284,15 @@ Apply_LED:
 reinitialiseTimer: 
   PUSH    {R4-R7, LR}
 
-  LDR     R4, =time_start         @ R4 = timeStartAddress;
-  LDR     R5, =time_left          @ R5 = timeLeftAddress;
-  LDR     R6, [R4]                @ timeStart = word[timeStartAddress];
+  LDR     R4, =time_start           @ R4 = timeStartAddress;
+  LDR     R5, =time_left            @ R5 = timeLeftAddress;
+  LDR     R6, [R4]                  @ timeStart = word[timeStartAddress];
 
-  LSR     R7, R6, #3              @ timeReduction = timeStart / 8;
-  SUB     R6, R6, R7              @ newTimeStart  = timeStart - timeReduction;
+  LSR     R7, R6, #3                @ timeReduction = timeStart / 8;
+  SUB     R6, R6, R7                @ newTimeStart  = timeStart - timeReduction;
 
-  STR     R6, [R4]                @ word[timeStartAddress] = newTimeStart;
-  STR     R6, [R5]                @ word[timeLeftAddress] = newTimeStart;
+  STR     R6, [R4]                  @ word[timeStartAddress] = newTimeStart;
+  STR     R6, [R5]                  @ word[timeLeftAddress] = newTimeStart;
 
   POP     {R4-R7, PC}
 
@@ -344,9 +344,9 @@ SysTick_Handler:
 EXTI0_IRQHandler:
   PUSH  {R4-R7 ,LR}
 
-  LDR     R4, =targetLed           @ loads mask with target bit set
+  LDR     R4, =targetLed            @ loads mask with target bit set
   LDR     R4, [R4]
-  LDR     R5, =GPIOE_ODR           @ loads moderator and clears all non-led bits 
+  LDR     R5, =GPIOE_ODR            @ loads moderator and clears all non-led bits 
   LDR     R5, [R5]
   LDR     R7, =0xFFFF00FF
   BIC     R6, R5, R7
@@ -354,12 +354,12 @@ EXTI0_IRQHandler:
   @ By writing a 1 to bit 0 of the EXTI Pending Register (PR)
   @ (Writing 0s to bits has no effect)
   @ STM32F303 Reference Manual 14.3.6 (pg. 299)
-  LDR   R7, =EXTI_PR              @ Clear (acknowledge) the interrupt
-  MOV   R5, #(1<<0)               @
-  STR   R5, [R7]                  @
+  LDR   R7, =EXTI_PR                @ Clear (acknowledge) the interrupt
+  MOV   R5, #(1<<0)                 @
+  STR   R5, [R7]                    @
 
-  CMP   R6, R4                    @ compares set bits to target led
-  BNE   endGame                   @ if not same end
+  CMP   R6, R4                      @ compares set bits to target led
+  BNE   endGame                     @ if not same end
   BL    nextLevel
 
   @ Return from interrupt handler
@@ -369,12 +369,12 @@ EXTI0_IRQHandler:
 nextLevel:
   PUSH    {R4, LR}
 
-  BL      randomLightPicker      @ choose new target Led;
-  LDR     R4, =score             @ score += 1;
+  BL      randomLightPicker         @ choose new target Led;
+  LDR     R4, =score                @ score += 1;
   LDR     R5, [R4]
   ADD     R5, R5, #1
   STR     R5, [R4]               
-  BL      reinitialiseTimer      @ restart timer;
+  BL      reinitialiseTimer         @ restart timer;
 
   POP     {R4, PC}
 

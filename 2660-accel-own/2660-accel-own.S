@@ -35,7 +35,7 @@ Main:
     PUSH  {R4-R6,LR}
 
   @ setup timer variables 
-  LDR     R4, =time_start             @ TIME_START = 15000;
+  LDR     R4, =time_start             @ TIME_START = 15000 (15 seconds);
   LDR     R5, =15000
   STR     R5, [R4]
   
@@ -322,13 +322,14 @@ SysTick_Handler:
 
 
 .LtimeCheck:
-  LDR     R4, =time_left    
-  LDR     R5, [R4]
-  CMP     R5, #0
-  BEQ     endGame
+  LDR     R4, =time_left            @   load time_left address
+  LDR     R5, [R4]                  @   load time_left value
+  CMP     R5, #0                    @   if (time == 0) {
+  BEQ     endGame                   @     branch to endGame if so as player has lost
 
-  SUB     R5, R5, #1
-  STR     R5, [R4]
+  SUB     R5, R5, #1                @   else {
+  STR     R5, [R4]                  @     subtract one from timer and store back in memory
+                                    @   }
 
 .LendIfDelay:                      
   LDR     R4, =SCB_ICSR             @ Clear (acknowledge) the interrupt

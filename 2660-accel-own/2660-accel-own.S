@@ -32,14 +32,14 @@
   .section .text
   .type Main, %function
 Main:
-  PUSH  {R4-R6,LR}
+    PUSH  {R4-R6,LR}
 
   @ setup timer variables 
-  LDR     R4, =time_start
+  LDR     R4, =time_start             @ TIME_START = 15000 (15 seconds);
   LDR     R5, =15000
   STR     R5, [R4]
   
-  LDR     R4, =time_left
+  LDR     R4, =time_left              @ TIME_LEFT = TIME_START;
   STR     R5, [R4]
 
   @ copied from 2510-blinky.S
@@ -325,13 +325,14 @@ SysTick_Handler:
 
 
 .LtimeCheck:
-  LDR     R4, =time_left    
-  LDR     R5, [R4]
-  CMP     R5, #0
-  BEQ     endGame
+  LDR     R4, =time_left            @   load time_left address
+  LDR     R5, [R4]                  @   load time_left value
+  CMP     R5, #0                    @   if (time == 0) {
+  BEQ     endGame                   @     branch to endGame if so as player has lost
 
-  SUB     R5, R5, #1
-  STR     R5, [R4]
+  SUB     R5, R5, #1                @   else {
+  STR     R5, [R4]                  @     subtract one from timer and store back in memory
+                                    @   }
 
 .LendIfDelay:                      
   LDR     R4, =SCB_ICSR             @ Clear (acknowledge) the interrupt
@@ -418,19 +419,25 @@ endGame:                            @ endGame () {
 
 .type randomLightPicker, %function
 randomLightPicker:
-  PUSH    {R4, LR}
+  PUSH    {R4, R5, LR}
 
   LDR     R4, =blink_countdown      @  load pseudo-random value;
 
+.LsameLightRetry:
   LDR     R4, [R4]                  @  read value (pseudo-random value)
   AND     R4, R4, #7                @  random value = randomValue % 7;      (Gives random value 0-7)
 
   ADD     R4, R4, #8                @  pin = randomValue + offset;
   MOV     R2, #1                    @  pinMask = 1 << (8 + randomNumber)
   LSL     R2, R2, R4
-  LDR     R4, =targetLed            @  targetLed = pinMask;   
-  STR     R2, [R4]
-  POP     {R4, PC}
+  LDR     R4, =targetLed            @  targetLed = pinMask;
+  LDR     R5, [R4]
+  CMP     R5, R2                    @  load last light from last leve
+  BEQ     .LsameLightRetry          @  if ( new_LED == last_LED){                                  
+  STR     R2, [R4]                  @     rerun branch for different LED
+                                    @  }
+                                    @  store new unique LED picked 
+  POP     {R4, R5, PC}              
   end:
 
 

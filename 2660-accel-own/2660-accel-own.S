@@ -429,10 +429,11 @@ randomLightPicker:
   LSL     R2, R2, R4
   LDR     R4, =targetLed            @  targetLed = pinMask;
   LDR     R5, [R4]
-  CMP     R5, R2
-  BEQ     .LsameLightRetry   
-  STR     R2, [R4]
-  POP     {R4, R5, PC}
+  CMP     R5, R2                    @  load last light from last leve
+  BEQ     .LsameLightRetry          @  if ( new_LED == last_LED){                                  
+  STR     R2, [R4]                  @     rerun branch for different LED
+                                    @   store new unique LED picked 
+  POP     {R4, R5, PC}              
   end:
 
 

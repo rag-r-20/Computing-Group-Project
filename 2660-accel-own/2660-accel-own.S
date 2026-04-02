@@ -157,111 +157,114 @@ Idle_Loop:
   B     Idle_Loop
 
   .type switchOnTilt, %function
-switchOnTilt:
-  PUSH    {R4-R8, LR}
+switchOnTilt:                       @ switchOnTilt() {
+  PUSH    {R4 - R8, LR}             @   // Save registers and LR values in system stack
 
-  LDR     R0, =accel_xyz_buffer     @  BSP_ACCELERO_GetXYZ(accel_xyz_buffer);
+  LDR     R0, =accel_xyz_buffer     @   BSP_ACCELERO_GetXYZ(accel_xyz_buffer);
   BL      BSP_ACCELERO_GetXYZ       
 
-  LDR     R4, =accel_xyz_buffer     @  R4 = accel_xyz_buffer[];
-  LDRSH   R0, [R4]                  @  xValue = accel_xyz_buffer[0];
-  LDRSH   R1, [R4, #2]              @  yValue = accel_xyz_buffer[1];
+  LDR     R4, =accel_xyz_buffer     @   R4 = accel_xyz_buffer[];
+  LDRSH   R0, [R4]                  @   xValue = accel_xyz_buffer[0];
+  LDRSH   R1, [R4, #2]              @   yValue = accel_xyz_buffer[1];
   
-  LDR     R5, =accel_x_offset       @  xOffset;
+  LDR     R5, =accel_x_offset       @   xOffset;
   LDR     R5, [R5]     
-  LDR     R6, =accel_y_offset       @  yOffset;
+  LDR     R6, =accel_y_offset       @   yOffset;
   LDR     R6, [R6]
 
-  SUB     R0, R0, R5                @ trueX = xValue - xOffset;
-  SUB     R1, R1, R6                @ trueY = yValue - yOffset;
+  SUB     R0, R0, R5                @   trueX = xValue - xOffset;
+  SUB     R1, R1, R6                @   trueY = yValue - yOffset;
 
-  MOV     R7, R0                    @ mod(x) = x;
-  MOV     R8, R1                    @ mod(y) = y;
+  MOV     R7, R0                    @   mod(x) = x;
+  MOV     R8, R1                    @   mod(y) = y;
 
-  CMP     R0, #0                    @ if(x < 0)
-  BGE     .LpositiveX               @ {
-  RSB     R7, R7, #0                @   mod(x) = -x;
-.LpositiveX:                        @ }
+  CMP     R0, #0                    @   if(x < 0)
+  BGE     .LpositiveX               @   {
+  RSB     R7, R7, #0                @     mod(x) = -x;
+.LpositiveX:                        @   }
 
-  CMP     R1, #0                    @ if(y < 0)
-  BGE     .LpositiveY               @ {
-  RSB     R8, R8, #0                @   mod(y) = -y;
-.LpositiveY:                        @ }
+  CMP     R1, #0                    @   if(y < 0)
+  BGE     .LpositiveY               @   {
+  RSB     R8, R8, #0                @     mod(y) = -y;
+.LpositiveY:                        @   }
 
-  CMP     R7, #DEADZONE             @ if(mod(x) < DEADZONE && mod(y) < DEADZONE)
-  BGE     .LxOutsideDeadzone        @ {
-  CMP     R8, #DEADZONE             @
-  BGE     .LyOutsideDeadzone        @   do nothing  
-  B       .LnoChange                @ } else {
- .LxOutsideDeadzone: 
- .LyOutsideDeadzone: 
-  CMP     R7, R8, LSL #1            @       if(mod(x) < mod(y) * 2)
-  BGT     .LeastOrWest              @       {
-  CMP     R8, R7, LSL #1            @         if(mod(y) < mod(x) * 2) 
-  BGT     .LnorthOrSouth            @         {
-
-  CMP     R0, #0                    @           if(x >= 0)
-  BLT     .LleftSide                @           {
-  CMP     R1, #0                    @             if(y >= 0){
-  BLT     .LnorthEast               @               break;
-  B       .LsouthEast               @             }
-
-.LleftSide:                         @           } else {
-  CMP     R1, #0                    @               if(y >= 0){
-  BLT     .LnorthWest               @                 break;
-  B       .LsouthWest               @               }
-
-.LnorthOrSouth:                     @           } else {
-  CMP     R1, #0                    @               if(y > 0) {
-  BLE     .Lnorth                   @                 break;
-  B       .Lsouth                   @               }
-
-.LeastOrWest:                       @       } else {
-  CMP     R0, #0                    @           if(x > 0) {
-  BLE     .Lwest                    @             break;
-  B       .Least                    @           }
-
+  CMP     R7, #DEADZONE             @   if(mod(x) < DEADZONE && mod(y) < DEADZONE)
+  BGE     .LxOutsideDeadzone        @   {
+  CMP     R8, #DEADZONE             @     // do nothing
+  BGE     .LyOutsideDeadzone        @       
+  B       .LnoChange                @   } 
+ .LxOutsideDeadzone:                @   else 
+ .LyOutsideDeadzone:                @   {
+  CMP     R7, R8, LSL #1            @     if(mod(x) < mod(y) * 2)
+  BGT     .LeastOrWest              @     {
+  CMP     R8, R7, LSL #1            @       if(mod(y) < mod(x) * 2) 
+  BGT     .LnorthOrSouth            @       {
+  CMP     R0, #0                    @         if(x >= 0)
+  BLT     .LleftSide                @         {
+  CMP     R1, #0                    @           if(y >= 0) {
+  BLT     .LnorthEast               @             break;
+  B       .LsouthEast               @           }
+                                    @         }
+.LleftSide:                         @         else {
+  CMP     R1, #0                    @           if(y >= 0) {
+  BLT     .LnorthWest               @             break;
+  B       .LsouthWest               @           }
+                                    @         }
+                                    @       }
+.LnorthOrSouth:                     @       else {
+  CMP     R1, #0                    @         if(y > 0) {
+  BLE     .Lnorth                   @           break;
+  B       .Lsouth                   @         }
+                                    @       }
+                                    @     }
+.LeastOrWest:                       @     else {
+  CMP     R0, #0                    @       if(x > 0) {
+  BLE     .Lwest                    @         break;
+  B       .Least                    @       }
+                                    @     }
+                                    @   }
 .LnorthEast:                        @
-  LDR     R2, =(1 << LD5_PIN)       @  bitMask = (1 << LD5_PIN)
-  BL      Apply_LED                 @  Apply_LED(bitmask)
-  B       .LnoChange                @  break;
+  LDR     R2, =(1 << LD5_PIN)       @   bitMask = (1 << LD5_PIN)
+  BL      Apply_LED                 @   Apply_LED(bitmask)
+  B       .LnoChange                @   break;
 
 .LsouthEast:
-  LDR     R2, =(1 << LD9_PIN)       @  bitMask = (1 << LD9_PIN)
-  BL       Apply_LED                @  Apply_LED(bitmask)
-  B       .LnoChange                @  break;
+  LDR     R2, =(1 << LD9_PIN)       @   bitMask = (1 << LD9_PIN)
+  BL       Apply_LED                @   Apply_LED(bitmask)
+  B       .LnoChange                @   break;
 
 
 .LnorthWest:
-  LDR     R2, =(1 << LD4_PIN)       @  bitMask = (1 << LD4_PIN)
-  BL      Apply_LED                 @  Apply_LED(bitmask)
-  B       .LnoChange                @  break;
+  LDR     R2, =(1 << LD4_PIN)       @   bitMask = (1 << LD4_PIN)
+  BL      Apply_LED                 @   Apply_LED(bitmask)
+  B       .LnoChange                @   break;
 
 .LsouthWest:
-  LDR     R2, =(1 << LD8_PIN)       @  bitMask = (1 << LD8_PIN)
-  BL      Apply_LED                 @  Apply_LED(bitmask)
-  B       .LnoChange                @  break;
+  LDR     R2, =(1 << LD8_PIN)       @   bitMask = (1 << LD8_PIN)
+  BL      Apply_LED                 @   Apply_LED(bitmask)
+  B       .LnoChange                @   break;
 
 .Lnorth:
-  LDR     R2, =(1 << LD3_PIN)       @  bitMask = (1 << LD3_PIN)
-  BL      Apply_LED                 @  Apply_LED(bitmask)
-  B       .LnoChange                @  break;
+  LDR     R2, =(1 << LD3_PIN)       @   bitMask = (1 << LD3_PIN)
+  BL      Apply_LED                 @   Apply_LED(bitmask)
+  B       .LnoChange                @   break;
 
 .Lsouth:
-  LDR     R2, =(1 << LD10_PIN)      @  bitMask = (1 << LD10_PIN)
-  BL      Apply_LED                 @  Apply_LED(bitmask)
-  B       .LnoChange                @  break;
+  LDR     R2, =(1 << LD10_PIN)      @   bitMask = (1 << LD10_PIN)
+  BL      Apply_LED                 @   Apply_LED(bitmask)
+  B       .LnoChange                @   break;
 
 .Least:
-  LDR     R2, =(1 << LD7_PIN)       @  bitMask = (1 << LD7_PIN)
-  BL      Apply_LED                 @  Apply_LED(bitmask)
-  B       .LnoChange                @  break;
+  LDR     R2, =(1 << LD7_PIN)       @   bitMask = (1 << LD7_PIN)
+  BL      Apply_LED                 @   Apply_LED(bitmask)
+  B       .LnoChange                @   break;
 
 .Lwest:
-  LDR     R2, =(1 << LD6_PIN)       @  bitMask = (1 << LD6_PIN)
-  BL      Apply_LED                 @  Apply_LED(bitmask)
-.LnoChange:                         @  }
-  POP     {R4-R8, PC}
+  LDR     R2, =(1 << LD6_PIN)       @   bitMask = (1 << LD6_PIN)
+  BL      Apply_LED                 @   Apply_LED(bitmask)
+.LnoChange:                         @ 
+  POP     {R4 - R8, PC}             @   // Restore all register and LR values from system stack
+                                    @ }
 
 
   .type Apply_LED, %function

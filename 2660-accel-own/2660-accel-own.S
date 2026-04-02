@@ -432,7 +432,8 @@ randomLightPicker:
   CMP     R5, R2                    @  load last light from last leve
   BEQ     .LsameLightRetry          @  if ( new_LED == last_LED){                                  
   STR     R2, [R4]                  @     rerun branch for different LED
-                                    @   store new unique LED picked 
+                                    @  }
+                                    @  store new unique LED picked 
   POP     {R4, R5, PC}              
   end:
 

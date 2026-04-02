@@ -32,14 +32,14 @@
   .section .text
   .type Main, %function
 Main:
-  PUSH  {R4-R6,LR}
+    PUSH  {R4-R6,LR}
 
   @ setup timer variables 
-  LDR     R4, =time_start
+  LDR     R4, =time_start             @ TIME_START = 15000;
   LDR     R5, =15000
   STR     R5, [R4]
   
-  LDR     R4, =time_left
+  LDR     R4, =time_left              @ TIME_LEFT = TIME_START;
   STR     R5, [R4]
 
   @ copied from 2510-blinky.S
@@ -415,19 +415,23 @@ endGame:                            @ endGame () {
 
 .type randomLightPicker, %function
 randomLightPicker:
-  PUSH    {R4, LR}
+  PUSH    {R4, R5, LR}
 
   LDR     R4, =blink_countdown      @  load pseudo-random value;
 
+.LsameLightRetry:
   LDR     R4, [R4]                  @  read value (pseudo-random value)
   AND     R4, R4, #7                @  random value = randomValue % 7;      (Gives random value 0-7)
 
   ADD     R4, R4, #8                @  pin = randomValue + offset;
   MOV     R2, #1                    @  pinMask = 1 << (8 + randomNumber)
   LSL     R2, R2, R4
-  LDR     R4, =targetLed            @  targetLed = pinMask;   
+  LDR     R4, =targetLed            @  targetLed = pinMask;
+  LDR     R5, [R4]
+  CMP     R5, R2
+  BEQ     .LsameLightRetry   
   STR     R2, [R4]
-  POP     {R4, PC}
+  POP     {R4, R5, PC}
   end:
 
 

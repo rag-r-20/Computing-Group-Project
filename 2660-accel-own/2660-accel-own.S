@@ -32,7 +32,7 @@
   .section .text
   .type Main, %function
 Main:
-    PUSH  {R4-R6,LR}
+  PUSH  {R4 - R6, LR}
 
   @ setup timer variables 
   LDR     R4, =time_start             @ TIME_START = 15000 (15 seconds);
@@ -158,7 +158,7 @@ Idle_Loop:
 
   .type switchOnTilt, %function
 switchOnTilt:                       @ switchOnTilt() {
-  PUSH    {R4 - R8, LR}             @   // Save registers and LR values in system stack
+  PUSH    {R4 - R8, LR}             @   // Save register and LR values in System Stack
 
   LDR     R0, =accel_xyz_buffer     @   BSP_ACCELERO_GetXYZ(accel_xyz_buffer);
   BL      BSP_ACCELERO_GetXYZ       
@@ -263,58 +263,59 @@ switchOnTilt:                       @ switchOnTilt() {
   LDR     R2, =(1 << LD6_PIN)       @   bitMask = (1 << LD6_PIN)
   BL      Apply_LED                 @   Apply_LED(bitmask)
 .LnoChange:                         @ 
-  POP     {R4 - R8, PC}             @   // Restore all register and LR values from system stack
+  POP     {R4 - R8, PC}             @   // Restore register and LR values from system stack
                                     @ }
 
 
   .type Apply_LED, %function
-Apply_LED:
-  PUSH    {R4 - R6, LR}
+Apply_LED:                          @ Apply_LED(bitMask) {
+  PUSH    {R4 - R6, LR}             @   // Save register and LR values in System Stack
 
-  LDR     R4, =GPIOE_ODR            
-  LDR     R5, [R4]
-  LDR     R6, =0x0000FF00           @ Clears all leds to 0;
-  BIC     R5, R5, R6
-  ORR     R5, R5, R2                @ turn on userLed;
-  LDR     R6, =targetLed            @ load and turn on targetLed;
-  LDR     R6, [R6]
-  ORR     R5, R5, R6                
-  STR     R5, [R4]
+  LDR     R4, =GPIOE_ODR            @   // Read GPIOE_ODR
+  LDR     R5, [R4]                  @
+  LDR     R6, =0x0000FF00           @   // Clears all LEDs
+  BIC     R5, R5, R6                @   // to 0
+  ORR     R5, R5, R2                @   // Turn on userLED
+  LDR     R6, =targetLed            @   // Load and turn on targetLED
+  LDR     R6, [R6]                  @   
+  ORR     R5, R5, R6                @   // Set userLED and targetLED bits to 1 (Modify)
+  STR     R5, [R4]                  @   // Write new value to GPIOE_ODR
 
-  POP     {R4 - R6, PC}
+  POP     {R4 - R6, PC}             @   // Restore register and LR values from system stack
+                                    @ }
 
   .type reinitialiseTimer, %function
-reinitialiseTimer: 
-  PUSH    {R4-R7, LR}
+reinitialiseTimer:                  @ reinitialiseTimer() { 
+  PUSH    {R4 - R7, LR}             @   // Save register and LR values in System Stack
 
-  LDR     R4, =time_start           @ R4 = timeStartAddress;
-  LDR     R5, =time_left            @ R5 = timeLeftAddress;
-  LDR     R6, [R4]                  @ timeStart = word[timeStartAddress];
+  LDR     R4, =time_start           @   R4 = timeStartAddress
+  LDR     R5, =time_left            @   R5 = timeLeftAddress
+  LDR     R6, [R4]                  @   timeStart = word[timeStartAddress]
 
-  LSR     R7, R6, #3                @ timeReduction = timeStart / 8;
-  SUB     R6, R6, R7                @ newTimeStart  = timeStart - timeReduction;
+  LSR     R7, R6, #3                @   timeReduction = timeStart / 8
+  SUB     R6, R6, R7                @   newTimeStart  = timeStart - timeReduction
 
-  STR     R6, [R4]                  @ word[timeStartAddress] = newTimeStart;
-  STR     R6, [R5]                  @ word[timeLeftAddress] = newTimeStart;
+  STR     R6, [R4]                  @   word[timeStartAddress] = newTimeStart
+  STR     R6, [R5]                  @   word[timeLeftAddress] = newTimeStart
 
-  POP     {R4-R7, PC}
+  POP     {R4 - R7, PC}             @   // Restore register and LR values from system stack
+                                    @ }
 
   @ timer taken from 2590-game.S
   .type  SysTick_Handler, %function
 SysTick_Handler:
-
   @ Keep stack 8-byte aligned before BL and preserve callee-saved regs.
-  PUSH    {R4-R8, LR}
+  PUSH    {R4 - R8, LR}             @   // Save register and LR values in System Stack
 
-  LDR     R4, =blink_countdown      @ if (countdown != 0) {
+  LDR     R4, =blink_countdown      @   if (countdown != 0) {
   LDR     R5, [R4]                  @
   CMP     R5, #0                    @
   BEQ     .LelseFire                @
 
-  SUB     R5, R5, #1                @   countdown = countdown - 1;
+  SUB     R5, R5, #1                @     countdown = countdown - 1;
   STR     R5, [R4]                  @
 
-  B       .LtimeCheck               @ }
+  B       .LtimeCheck               @   }
 
 .LelseFire:
   BL      switchOnTilt              @   calls every 100ms
@@ -335,18 +336,19 @@ SysTick_Handler:
                                     @   }
 
 .LendIfDelay:                      
-  LDR     R4, =SCB_ICSR             @ Clear (acknowledge) the interrupt
+  LDR     R4, =SCB_ICSR             @   Clear (acknowledge) the interrupt
   LDR     R5, =SCB_ICSR_PENDSTCLR   @
   STR     R5, [R4]                  @
 
   @ Return from interrupt handler
-  POP  {R4-R8, PC}
+  POP     {R4 - R8, PC}             @   // Restore register and LR values from system stack
+                                    @ }
 
 @ External interrupt line 0 (EXTI0) interrupt handler
 @
   .type  EXTI0_IRQHandler, %function
 EXTI0_IRQHandler:
-  PUSH  {R4-R7 ,LR}
+  PUSH    {R4 - R7 ,LR}
 
   LDR     R4, =targetLed            @ loads mask with target bit set
   LDR     R4, [R4]
@@ -358,34 +360,35 @@ EXTI0_IRQHandler:
   @ By writing a 1 to bit 0 of the EXTI Pending Register (PR)
   @ (Writing 0s to bits has no effect)
   @ STM32F303 Reference Manual 14.3.6 (pg. 299)
-  LDR   R7, =EXTI_PR                @ Clear (acknowledge) the interrupt
-  MOV   R5, #(1<<0)                 @
-  STR   R5, [R7]                    @
+  LDR     R7, =EXTI_PR              @ Clear (acknowledge) the interrupt
+  MOV     R5, #(1<<0)               @
+  STR     R5, [R7]                  @
 
-  CMP   R6, R4                      @ compares set bits to target led
-  BNE   endGame                     @ if not same end
-  BL    nextLevel
+  CMP     R6, R4                    @ compares set bits to target led
+  BNE     endGame                   @ if not same end
+  BL      nextLevel
 
   @ Return from interrupt handler
-  POP  {R4-R7, PC}
+  POP     {R4 - R7, PC}
 
   .type nextLevel, %function
-nextLevel:
-  PUSH    {R4, LR}
+nextLevel:                          @ nextLevel() { 
+  PUSH    {R4, R5, LR}              @   // Save register and LR values in System Stack
 
-  BL      randomLightPicker         @ choose new target Led;
-  LDR     R4, =score                @ score += 1;
-  LDR     R5, [R4]
-  ADD     R5, R5, #1
-  STR     R5, [R4]               
-  BL      reinitialiseTimer         @ restart timer;
+  BL      randomLightPicker         @   // choose new target Led
+  LDR     R4, =score                @   R4 = scoreAddr
+  LDR     R5, [R4]                  @   score = word[scoreAddr]
+  ADD     R5, R5, #1                @   score++
+  STR     R5, [R4]                  @   word[scoreAddr] = score
+  BL      reinitialiseTimer         @   // restart timer
 
-  POP     {R4, PC}
+  POP     {R4, R5, PC}              @   // Restore register and LR values from system stack
+                                    @ }
 
   @ Flash all leds to represent the score
   .type endGame, %function
 endGame:                            @ endGame () {
-  PUSH    {R4 - R6, LR}             @   // Save all register and LR values in system stack
+  PUSH    {R4 - R6, LR}             @   // Save register and LR values in System Stack
 
   MOV     R5, #0
   LDR     R4, =targetLed            @   targetLed = none;
@@ -418,32 +421,33 @@ endGame:                            @ endGame () {
                                     @ }
 
 .type randomLightPicker, %function
-randomLightPicker:
-  PUSH    {R4, R5, LR}
+randomLightPicker:                  @ randomLightPicker() {
+  PUSH    {R4, R5, LR}              @   // Save register and LR values in System Stack
 
-  LDR     R4, =blink_countdown      @  load pseudo-random value;
+  LDR     R4, =blink_countdown      @   // load pseudo-random value;
 
 .LsameLightRetry:
-  LDR     R4, [R4]                  @  read value (pseudo-random value)
-  AND     R4, R4, #7                @  random value = randomValue % 7;      (Gives random value 0-7)
+  LDR     R4, [R4]                  @   // read value (pseudo-random value)
+  AND     R4, R4, #7                @   random value = randomValue % 7;      // (Gives random value 0-7)
 
-  ADD     R4, R4, #8                @  pin = randomValue + offset;
-  MOV     R2, #1                    @  pinMask = 1 << (8 + randomNumber)
+  ADD     R4, R4, #8                @   pin = randomValue + offset;
+  MOV     R2, #1                    @   pinMask = 1 << (8 + randomNumber)
   LSL     R2, R2, R4
-  LDR     R4, =targetLed            @  targetLed = pinMask;
+  LDR     R4, =targetLed            @   targetLed = pinMask;
   LDR     R5, [R4]
-  CMP     R5, R2                    @  load last light from last leve
-  BEQ     .LsameLightRetry          @  if ( new_LED == last_LED){                                  
-  STR     R2, [R4]                  @     rerun branch for different LED
-                                    @  }
-                                    @  store new unique LED picked 
-  POP     {R4, R5, PC}              
+  CMP     R5, R2                    @   // load last LED from last level
+  BEQ     .LsameLightRetry          @   if (new_LED == last_LED){                                  
+  STR     R2, [R4]                  @      rerun branch for different LED
+                                    @   }
+                                    @   // store new unique LED picked 
+  POP     {R4, R5, PC}              @   // Restore register and LR values from System Stack
+                                    @ }
   end:
 
-
+  @ Copied from 2520-blinkypoll.S:
 .type delay_ms, %function
 delay_ms:
-  PUSH    {R4 - R5, LR}
+  PUSH    {R4 - R5, LR}             @  // Save register and LR values in System Stack
 
   LDR     R4, =SYSTICK_CSR          @ Stop SysTick timer
   LDR     R5, =0                    @   by writing 0 to CSR
